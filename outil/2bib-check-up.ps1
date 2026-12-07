@@ -6,7 +6,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Continue'
-$VersionScript = '3.3'
+$VersionScript = '3.4'
 $NomOutil = '2bib Check-up'
 $UrlSite = 'https://2bib.fr'
 $debut = Get-Date
@@ -47,8 +47,9 @@ $MajLogiciels = @()
 $MajRestantes = @()
 $wingetLu     = $false
 $PilotesWU    = $null
+$FacultativesWU = @()
 $PeripheriquesErreur = @()
-$Evolution = @(); $Resolus = @(); $Nouveaux = @(); $datePrecTxt = $null
+$Evolution = @(); $Resolus = @(); $Nouveaux = @(); $Reportees = @(); $datePrecTxt = $null
 
 # Titre d'étape (identité v2) : carré bleu, titre en capitales, heure à droite, filet
 function Etape([string]$titre) {
@@ -210,7 +211,7 @@ function Winget-ListeMaj {
 # Recherche (et éventuellement installation) des mises à jour Windows
 $blocWU = {
     param([bool]$Installer, [bool]$Pilotes)
-    $o = @{ Titres = @(); Pilotes = @(); Code = $null; Reboot = $false; Erreur = $null }
+    $o = @{ Titres = @(); Pilotes = @(); Facultatives = @(); Code = $null; Reboot = $false; Erreur = $null }
     try {
         $s = New-Object -ComObject Microsoft.Update.Session
         $r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0")
@@ -221,6 +222,15 @@ $blocWU = {
             foreach ($cat in $u.Categories) { if ($cat.CategoryID -eq 'e0789628-ce08-4437-be74-2495b842f43b') { $estDefinition = $true } }
             if ($estDefinition) { continue }
             $estPilote = ($u.Type -eq 2)
+            # Mises à jour facultatives : nouvelle version de Windows (catégorie « Upgrades », ex. « Windows 11, version 26H2 »)
+            # ou mise à jour proposée seulement à la demande (BrowseOnly, ex. aperçus). Ni comptées en retard, ni installées.
+            $estFacultative = $false
+            if (-not $estPilote) {
+                foreach ($cat in $u.Categories) { if ($cat.CategoryID -eq '3689bdc8-b205-4af4-8d4b-a63924c5e9d5') { $estFacultative = $true } }
+                if ($u.Title -match '^Windows 1[01],? version \d{2}H\d|^Feature update|^Mise . jour de fonctionnalit') { $estFacultative = $true }
+                try { if ($u.BrowseOnly) { $estFacultative = $true } } catch { }
+            }
+            if ($estFacultative) { $o.Facultatives += $u.Title; continue }
             if ($estPilote) { $o.Pilotes += $u.Title } else { $o.Titres += $u.Title }
             if ($Installer -and (-not $estPilote -or $Pilotes)) {
                 if (-not $u.EulaAccepted) { $u.AcceptEula() }
@@ -532,9 +542,17 @@ if (-not $nettoyage) {
     if ($rWU.Fini -and $rWU.Resultat -and -not $rWU.Resultat.Erreur) {
         $MajWindows = @($rWU.Resultat.Titres)
         $PilotesWU = @($rWU.Resultat.Pilotes)
+        $FacultativesWU = @($rWU.Resultat.Facultatives)
         $etatWU = 'ok'; if ($MajWindows.Count -gt 0) { $etatWU = 'alerte' }
         D 'Windows' 'Mises à jour en attente' "$($MajWindows.Count)" $etatWU
-        if ($MajWindows.Count -gt 0) { Reco 2 "$($MajWindows.Count) mise(s) à jour Windows à installer." }
+        if ($MajWindows.Count -gt 0) {
+            $txtMW = ($MajWindows | Select-Object -First 3) -join ' ; '
+            if ($MajWindows.Count -gt 3) { $txtMW += " et $($MajWindows.Count - 3) autre(s)" }
+            Reco 2 "$($MajWindows.Count) mise(s) à jour Windows à installer : $txtMW. Paramètres > Windows Update, ou lors d'un entretien complet."
+        }
+        if ($FacultativesWU.Count -gt 0) {
+            D 'Windows' 'Mise(s) à jour facultative(s)' "$($FacultativesWU -join ' ; ') (non comptée(s) : à installer seulement si vous le souhaitez)" 'info'
+        }
     } else { D 'Windows' 'Mises à jour en attente' 'recherche impossible ou trop longue' 'alerte' }
 }
 if ($uptime.TotalDays -gt 14) { Reco 3 'Redémarrer le PC au moins une fois par semaine (« Arrêter » ne suffit pas toujours à cause du démarrage rapide).' }
@@ -749,8 +767,9 @@ if ($winget) {
     if ($MajRestantes.Count -gt 0) {
         $detML = @($MajRestantes | Select-Object -First 5 | ForEach-Object { "$($_.Nom) ($($_.Version) → $($_.Dispo))" })
         $txtR = $detML -join ', '; if ($MajRestantes.Count -gt 5) { $txtR += " et $($MajRestantes.Count - 5) autre(s)" }
-        $txtOu = " ou choisissez-le lors d'un entretien complet"; if ($nettoyage -and -not $express) { $txtOu = '' }
-        Reco 3 "Logiciel(s) à mettre à jour : $txtR. Faites-le depuis le logiciel lui-même (menu Aide ou Paramètres)$txtOu."
+        $txtOu = " Le plus simple : lancez un entretien complet et choisissez-les dans la liste proposée. Sinon, depuis le site de leur éditeur."
+        if ($nettoyage -and -not $express) { $txtOu = " Vous pourrez les choisir lors d'un prochain entretien complet, ou les mettre à jour depuis le site de leur éditeur." }
+        Reco 3 "Logiciel(s) à mettre à jour : $txtR.$txtOu"
     }
 } else { D 'Logiciels' 'Mises à jour de logiciels' 'winget absent (installer « Programme d''installation d''application » depuis le Microsoft Store)' 'info' }
 
@@ -1020,6 +1039,10 @@ if ($nettoyage) {
         else {
             $MajWindows = @($r.Resultat.Titres)
             $PilotesWU = @($r.Resultat.Pilotes)
+            $FacultativesWU = @($r.Resultat.Facultatives)
+            if ($FacultativesWU.Count -gt 0) {
+                D 'Windows' 'Mise(s) à jour facultative(s)' "$($FacultativesWU -join ' ; ') (non installée(s) : à faire seulement si vous le souhaitez, depuis Paramètres > Windows Update)" 'info'
+            }
             $nbPilotesInst = 0; if ($qPilotes) { $nbPilotesInst = $PilotesWU.Count; $MajWindows += $PilotesWU }
             foreach ($t in $MajWindows) { Info " - $t" }
             if ($MajWindows.Count -eq 0) { Action 'Mises à jour Windows' 'ok' 'Windows était déjà à jour' }
@@ -1049,7 +1072,7 @@ if ($nettoyage) {
         if ($ratees.Count -eq 0) { Action 'Mises à jour des logiciels' 'ok' "$($reussies.Count) logiciel(s) mis à jour" }
         else {
             Action 'Mises à jour des logiciels' 'alerte' "$($reussies.Count) réussie(s), échec pour : $($ratees -join ', ')"
-            Reco 3 "Mise à jour automatique impossible pour : $($ratees -join ', '). Souvent parce que le logiciel est ouvert ou que son installeur refuse le mode automatique : le mettre à jour depuis le logiciel lui-même."
+            Reco 3 "Mise à jour automatique impossible pour : $($ratees -join ', '). Souvent parce que le logiciel est ouvert ou que son installeur refuse le mode automatique : fermez-le puis relancez un entretien complet, ou mettez-le à jour depuis le site de son éditeur."
         }
     } elseif ($express) { Info 'Non incluses en mode express (voir la liste en fin de rapport).' }
     else { Action 'Mises à jour des logiciels' 'ignore' 'aucune sélectionnée' }
@@ -1118,7 +1141,8 @@ if ($Actions.Count -gt 0) { if ($express) { $titreMode = 'Diagnostic et entretie
 # ---------- Note sur 100 ----------
 $nbOptionnel = @($Recos | Where-Object { $_.Priorite -eq 3 }).Count
 $score = 100 - 20 * $nbUrgent - 7 * $nbConseil - 2 * $nbOptionnel
-if ($nbUrgent -gt 0 -and $score -gt 59) { $score = 59 }
+# Un point urgent empêche « Bon » : au mieux « Correct » (74). Plafond à 59 jusqu'à la v3.3.
+if ($nbUrgent -gt 0 -and $score -gt 74) { $score = 74 }
 if ($score -lt 0) { $score = 0 }
 if ($score -ge 90) { $scoreTxt = 'Excellent' } elseif ($score -ge 75) { $scoreTxt = 'Bon' } elseif ($score -ge 60) { $scoreTxt = 'Correct' } elseif ($score -ge 40) { $scoreTxt = 'À améliorer' } else { $scoreTxt = 'Critique' }
 $scoreClasse = 'ok'; if ($score -lt 75) { $scoreClasse = 'alerte' }; if ($score -lt 60) { $scoreClasse = 'grave' }
@@ -1151,6 +1175,20 @@ if (Test-Path $fichierHisto) {
 # Clé de comparaison d'une recommandation : le début de la phrase (avant « : »), chiffres neutralisés.
 # Ainsi « Logiciel(s) à mettre à jour : A, B » puis « … : A, C » reste la même recommandation (pas de Résolu + Nouveau).
 function Normaliser([string]$t) { ((($t -split ' : ', 2)[0]) -replace '\d+([.,]\d+)?', '#').Trim() }
+# Recommandation née d'une étape d'entretien : elle n'est « Résolu » que si cette étape a été refaite (sinon on ne sait pas).
+# Elle est alors gardée de côté dans l'historique (Reportees), sans être affichée ni comptée dans la note.
+function Origine-Reco([string]$t) {
+    if ($t -match '^Mise à jour automatique impossible') { return 'Mises à jour des logiciels' }
+    if ($t -match 'lors de l''analyse complète') { return 'Analyse complète' }
+    if ($t -match '^Des menaces ont été détectées') { return 'Analyse rapide' }
+    if ($t -match 'sfc /scannow') { return 'Fichiers système (SFC)' }
+    if ($t -match '^Des erreurs ont été trouvées sur le disque') { return 'Vérification du disque' }
+    if ($t -match '^\d+ mise\(s\) à jour Windows à installer|^\d+ pilote\(s\) proposé\(s\) par Windows Update') { return 'Mises à jour Windows' }
+    return $null
+}
+$etapesFaites = @($Actions | Where-Object { $_.Statut -ne 'ignore' } | ForEach-Object { $_.Nom })
+# En mode diagnostic, la recherche Windows Update réussie vaut vérification
+if ($rWU -and $rWU.Fini -and $rWU.Resultat -and -not $rWU.Resultat.Erreur) { $etapesFaites += 'Mises à jour Windows' }
 if ($historique.Count -gt 0) {
     $precedent = $historique[-1]
     $datePrecTxt = [string]$precedent.Date
@@ -1159,14 +1197,21 @@ if ($historique.Count -gt 0) {
     $signe = ''; if ($ecart -gt 0) { $signe = '+' }
     if ($ecart -eq 0) { $Evolution += "Note : $score/100, identique" } else { $Evolution += "Note : $($precedent.Note) → $score ($signe$ecart)" }
     $Evolution += "Espace libre : $(Nombre-Fr $precedent.EspaceLibreGo) Go → $(Nombre-Fr $espaceFin) Go"
-    $recosAvant = @($precedent.Recos | ForEach-Object { Normaliser ([string]$_) })
+    $precedentes = @($precedent.Recos | ForEach-Object { [string]$_ })
+    if ($precedent.Reportees) { $precedentes += @($precedent.Reportees | ForEach-Object { [string]$_ }) }
+    $precedentes = @($precedentes | Where-Object { $_ } | Select-Object -Unique)
+    $recosAvant = @($precedentes | ForEach-Object { Normaliser $_ })
     $recosMaintenant = @($Recos | ForEach-Object { Normaliser $_.Texte })
-    $Resolus  = @($precedent.Recos | Where-Object { $recosMaintenant -notcontains (Normaliser ([string]$_)) } | ForEach-Object { [string]$_ })
+    foreach ($p in $precedentes) {
+        if ($recosMaintenant -contains (Normaliser $p)) { continue }
+        $orig = Origine-Reco $p
+        if ($orig -and ($etapesFaites -notcontains $orig)) { $Reportees += $p } else { $Resolus += $p }
+    }
     $Nouveaux = @($Recos | Where-Object { $recosAvant -notcontains (Normaliser $_.Texte) } | ForEach-Object { $_.Texte })
 }
 $historique += [pscustomobject]@{
     Date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); Version = $VersionScript; Mode = $titreMode; Note = $score
-    EspaceLibreGo = $espaceFin; Recos = @($Recos | ForEach-Object { $_.Texte })
+    EspaceLibreGo = $espaceFin; Recos = @($Recos | ForEach-Object { $_.Texte }); Reportees = @($Reportees)
 }
 if ($historique.Count -gt 30) { $historique = @($historique | Select-Object -Last 30) }
 try {
