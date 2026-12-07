@@ -38,7 +38,7 @@ function afficher(bool $ok, string $titre, string $texte, int $code = 200): void
        . '<main class="page"><div class="conteneur"><div class="entete"><span class="releve">Contact</span><h1>' . h($titre) . '</h1></div>'
        . '<div class="' . $classe . '"><span class="etat">' . $etat . '</span><p>' . h($texte) . '</p>' . $retour . '</div></div></main>'
        . '<footer><div class="conteneur"><span>2bib Check-up · Fourni tel quel, sans garantie.</span>'
-       . '<nav aria-label="Informations"><a href="a-propos.html">À propos et contact</a><a href="mentions-legales.html">Mentions légales et confidentialité</a></nav></div></footer>'
+       . '<nav aria-label="Informations"><a href="a-propos.html">À propos et contact</a><a href="mentions-legales.html">Mentions légales et confidentialité</a><a href="https://github.com/2bib/2bib-check-up" rel="noopener">Code source (GitHub)</a></nav></div></footer>'
        . '</body></html>';
     exit;
 }
