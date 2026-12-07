@@ -1,0 +1,357 @@
+================================================================
+  NETTOYAGE ET REMISE EN FORME D'UN PC WINDOWS (10 et 11)
+  Brief étape par étape - uniquement des outils déjà dans Windows
+  Durée : environ 1 heure (plus si analyse complète ou disque lent)
+================================================================
+
+VERSION AUTOMATIQUE : 2BIB CHECK-UP (v3.3, ancien nom : Révision)
+- Télécharger le ZIP, clic droit > "Extraire tout" (ne PAS lancer
+  depuis l'intérieur du ZIP). Sur clé USB : copier le dossier extrait.
+  Garder le dossier "ressources" à côté (polices du rapport).
+- Double-cliquer sur 2bib-check-up.bat et accepter "Autoriser".
+  Si Windows affiche "Windows a protégé votre ordinateur" :
+  "Informations complémentaires" > "Exécuter quand même".
+- Choisir le mode :
+    1 = Diagnostic seul : ne modifie rien au système, environ 5 min.
+    2 = Entretien express : environ 15 min (nettoyage, analyse antivirus
+        rapide, optimisation du disque).
+    3 = Entretien complet : environ 1 h ou plus (express + réparation de
+        Windows, mises à jour Windows, logiciels et pilotes, analyse
+        complète en option), puis tout tourne seul.
+- Au lancement, l'outil vérifie s'il existe une version plus récente.
+- Si le disque est chiffré (BitLocker), le script s'arrête et vérifie
+  que le propriétaire a sa clé de récupération avant de toucher à quoi
+  que ce soit. Sans clé : diagnostic seul, par sécurité.
+- Chaque étape longue a une durée maximale : si elle bloque, elle est
+  arrêtée et signalée, le script continue.
+- Le diagnostic vérifie aussi : pilotes (périphériques en erreur, âge
+  du pilote graphique), plantages des 30 derniers jours, programmes au
+  démarrage sans éditeur vérifié, pare-feu / UAC / SmartScreen /
+  Bureau à distance / compte Invité.
+- Note sur 100 et historique : chaque passage est mémorisé sur le PC
+  (C:\ProgramData\2bib-check-up ; l'historique de
+  l'ancienne version Révision est repris). Au passage suivant, le rapport montre
+  l'évolution (note, problèmes résolus, nouveaux problèmes).
+- À la fin : un rapport HTML clair s'ouvre et est
+  copié sur son Bureau, avec une version PDF (état du PC, ce qui a été fait, recommandations
+  classées Urgent / Conseillé / Optionnel). Une copie + le journal
+  technique sont gardés dans le dossier "rapports".
+- Restent à faire à la main : étapes 5, 6 et 11 ci-dessous (le script
+  ouvre les bonnes fenêtres et liste ce qu'il a repéré).
+Le guide ci-dessous sert pour comprendre, ou si le script échoue.
+
+
+RÈGLES DE BASE
+- Demander l'accord du propriétaire avant de supprimer quoi que ce soit.
+- Ne jamais supprimer de fichiers personnels (Documents, Images,
+  Téléchargements, Bureau) sans validation du propriétaire.
+- Brancher le chargeur si c'est un portable.
+- Faire les étapes dans l'ordre.
+
+
+----------------------------------------------------------------
+ÉTAPE 0 - OUVRIR LE TERMINAL EN ADMINISTRATEUR
+----------------------------------------------------------------
+Clic droit sur le bouton Démarrer (ou Win + X), puis :
+  - Windows 11 : "Terminal (administrateur)"
+  - Windows 10 : "Windows PowerShell (administrateur)"
+Accepter la fenêtre "Voulez-vous autoriser...".
+
+Toutes les commandes ci-dessous se tapent dans cette fenêtre
+(copier-coller une ligne, puis Entrée).
+Note : si le terminal indique "PowerShell 7", ouvrir plutôt
+"Windows PowerShell" (sinon l'étape 1 ne marche pas).
+
+
+----------------------------------------------------------------
+ÉTAPE 1 - POINT DE RESTAURATION (filet de sécurité)
+----------------------------------------------------------------
+Active la protection système sur C: (si elle ne l'est pas) :
+
+  Enable-ComputerRestore -Drive "C:\"
+
+Crée le point de restauration :
+
+  Checkpoint-Computer -Description "Avant nettoyage" -RestorePointType MODIFY_SETTINGS
+
+Si un message dit qu'un point a déjà été créé dans les dernières
+24 h : pas grave, on continue.
+
+
+----------------------------------------------------------------
+ÉTAPE 2 - DIAGNOSTIC RAPIDE (noter ce qu'on voit)
+----------------------------------------------------------------
+Version de Windows :
+
+  winver
+
+  -> ATTENTION : si c'est Windows 10, il ne reçoit plus de mises à
+     jour de sécurité gratuites depuis octobre 2026. Le signaler
+     au propriétaire et recommander le passage à Windows 11 si le PC
+     est compatible (vérifier avec l'appli "PC Health Check").
+
+Espace disque (Used = utilisé, Free = libre, en octets) :
+
+  Get-PSDrive C
+
+État de santé des disques :
+
+  Get-PhysicalDisk | Select FriendlyName, MediaType, HealthStatus, OperationalStatus
+
+  -> HealthStatus doit être "Healthy". Si "Warning" ou "Unhealthy" :
+     STOP, faire SAUVEGARDER les données tout de suite, le disque
+     est en train de lâcher.
+
+Usure et erreurs du disque (Wear = % d'usure pour un SSD) :
+
+  Get-PhysicalDisk | Get-StorageReliabilityCounter | Select Wear, Temperature, ReadErrorsTotal, WriteErrorsTotal
+
+Portable uniquement - rapport sur l'état de la batterie
+(un fichier batterie.html est créé sur le Bureau) :
+
+  powercfg /batteryreport /output "$env:USERPROFILE\Desktop\batterie.html"
+
+  -> Comparer "DESIGN CAPACITY" et "FULL CHARGE CAPACITY".
+     En dessous de 60 % : batterie à remplacer.
+
+
+----------------------------------------------------------------
+ÉTAPE 3 - ANTIVIRUS (Microsoft Defender, déjà intégré)
+----------------------------------------------------------------
+Vérifier qu'il est actif :
+
+  Get-MpComputerStatus | Select AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureLastUpdated
+
+  -> Les deux premiers doivent être "True".
+     Si un autre antivirus est installé (Norton, McAfee, Avast...),
+     Defender peut être sur False : c'est normal. Voir si l'autre
+     antivirus a une licence valide. Sinon, le désinstaller
+     (étape 5) et Defender se réactive tout seul.
+
+Mettre à jour les définitions de virus :
+
+  Update-MpSignature
+
+Lancer une analyse rapide (5 à 15 min) :
+
+  Start-MpScan -ScanType QuickScan
+
+Si le PC semble infecté (pubs bizarres, page d'accueil changée,
+lenteurs inexpliquées), lancer en plus une analyse complète (long) :
+
+  Start-MpScan -ScanType FullScan
+
+Cas grave seulement - analyse hors ligne (LE PC REDÉMARRE TOUT DE
+SUITE, enregistrer le travail avant) :
+
+  Start-MpWDOScan
+
+
+----------------------------------------------------------------
+ÉTAPE 4 - MISES À JOUR
+----------------------------------------------------------------
+Ouvrir Windows Update, cliquer sur "Rechercher des mises à jour",
+tout installer (y compris les "mises à jour facultatives" des pilotes
+si un matériel pose problème) :
+
+  start ms-settings:windowsupdate
+
+Mettre à jour tous les logiciels installés en une commande :
+
+  winget upgrade --all --accept-source-agreements --accept-package-agreements
+
+  -> Si "winget" est inconnu (vieux Windows 10) : installer
+     "Programme d'installation d'application" depuis le Microsoft
+     Store, ou sauter cette commande.
+
+
+----------------------------------------------------------------
+ÉTAPE 5 - DÉSINSTALLER LES LOGICIELS INUTILES
+----------------------------------------------------------------
+Voir la liste des logiciels installés :
+
+  start ms-settings:appsfeatures
+
+À désinstaller en priorité (AVEC l'accord du propriétaire) :
+  - essais d'antivirus expirés (McAfee, Norton... préinstallés)
+  - "optimiseurs", "boosters", "nettoyeurs de registre",
+    "mise à jour de pilotes" (Driver Booster, IObit, CCleaner,
+    PC Cleaner, Reimage, etc.)
+  - barres d'outils, logiciels inconnus installés récemment
+  - jeux et applis préinstallés jamais utilisés
+En cas de doute sur un nom : chercher sur internet avant de toucher.
+
+
+----------------------------------------------------------------
+ÉTAPE 6 - ALLÉGER LE DÉMARRAGE (gros gain de vitesse)
+----------------------------------------------------------------
+  taskmgr
+
+Onglet "Applications de démarrage" (ou "Démarrage") :
+désactiver (clic droit > Désactiver) tout ce qui ne sert pas au
+démarrage : Spotify, Teams, Steam, Discord, Adobe, utilitaires
+d'imprimante, etc.
+GARDER : antivirus, pilotes audio/tactile (Realtek, Synaptics),
+logiciel de sauvegarde (OneDrive si utilisé).
+
+Navigateur(s) : ouvrir le gestionnaire d'extensions et supprimer
+celles qui ne sont pas utilisées ou inconnues.
+  Chrome : chrome://extensions     Edge : edge://extensions
+  Firefox : about:addons
+
+
+----------------------------------------------------------------
+ÉTAPE 7 - SUPPRIMER LES FICHIERS INUTILES
+----------------------------------------------------------------
+Fichiers temporaires de l'utilisateur :
+
+  Remove-Item "$env:TEMP\*" -Recurse -Force -ErrorAction SilentlyContinue
+
+Fichiers temporaires de Windows :
+
+  Remove-Item "C:\Windows\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue
+
+(Des erreurs sur des fichiers "en cours d'utilisation" sont normales,
+la commande les ignore.)
+
+Nettoyage de disque complet - 1) choisir quoi nettoyer :
+
+  cleanmgr /sageset:1
+
+  -> Cocher tout SAUF "Téléchargements" (sauf accord du propriétaire)
+     et "Corbeille" (idem). Valider avec OK.
+
+2) lancer le nettoyage avec ces réglages :
+
+  cleanmgr /sagerun:1
+
+Nettoyer les anciennes versions des mises à jour Windows
+(peut prendre 10-20 min, libère souvent plusieurs Go) :
+
+  DISM /Online /Cleanup-Image /StartComponentCleanup
+
+Vider la corbeille (SEULEMENT si le propriétaire est d'accord) :
+
+  Clear-RecycleBin -Force
+
+Activer le nettoyage automatique pour la suite
+("Assistant de stockage" -> mettre sur Activé) :
+
+  start ms-settings:storagesense
+
+
+----------------------------------------------------------------
+ÉTAPE 8 - RÉPARER LES FICHIERS SYSTÈME
+----------------------------------------------------------------
+À faire dans CET ORDRE (la 1re répare la source utilisée par la 2e).
+
+1) Réparer l'image de Windows (10-30 min, besoin d'internet) :
+
+  DISM /Online /Cleanup-Image /RestoreHealth
+
+2) Vérifier et réparer les fichiers système (10-20 min) :
+
+  sfc /scannow
+
+  -> "n'a trouvé aucune violation d'intégrité" = parfait.
+     "a trouvé des fichiers corrompus et les a réparés" = bien,
+     redémarrer et relancer sfc /scannow une 2e fois.
+
+3) Vérifier le disque (sans redémarrer) :
+
+  chkdsk C: /scan
+
+  -> S'il trouve des erreurs, programmer la réparation au prochain
+     redémarrage (répondre O à la question) :
+
+  chkdsk C: /f
+
+
+----------------------------------------------------------------
+ÉTAPE 9 - OPTIMISER LE DISQUE
+----------------------------------------------------------------
+Windows choisit tout seul la bonne opération (TRIM pour un SSD,
+défragmentation pour un disque dur classique) :
+
+  Optimize-Volume -DriveLetter C -Verbose
+
+
+----------------------------------------------------------------
+ÉTAPE 10 - REDÉMARRER ET VÉRIFIER
+----------------------------------------------------------------
+  Restart-Computer
+
+Après le redémarrage :
+  - relancer Windows Update une 2e fois (il y a souvent une suite)
+  - vérifier l'espace libre gagné :  Get-PSDrive C
+  - vérifier que tout fonctionne (internet, imprimante, son)
+
+Problème réseau ? Ces commandes règlent la plupart des cas :
+
+  ipconfig /flushdns
+  netsh winsock reset
+
+(la 2e demande un redémarrage)
+
+Problème après le nettoyage ? Revenir en arrière avec le point de
+restauration de l'étape 1 :
+
+  rstrui
+
+
+----------------------------------------------------------------
+ÉTAPE 11 - NETTOYAGE PHYSIQUE (une fois par an)
+----------------------------------------------------------------
+- Éteindre, DÉBRANCHER (et retirer la batterie si elle est amovible).
+- Bombe d'air sec dans les grilles d'aération et les ventilateurs.
+  Bloquer les pales avec un doigt ou un coton-tige pour qu'elles ne
+  tournent pas trop vite (ça abîme le ventilateur).
+- Souffler par petites pressions, bombe à la verticale.
+- Clavier : retourner et tapoter, puis air sec entre les touches.
+- Écran et coque : chiffon microfibre à peine humide. Ne jamais
+  vaporiser de produit directement sur l'appareil.
+- PC de plus de 5 ans qui chauffe ou souffle fort même propre :
+  changer la pâte thermique du processeur (si on sait le faire).
+
+
+----------------------------------------------------------------
+À NE JAMAIS FAIRE
+----------------------------------------------------------------
+- Installer un "nettoyeur de registre", un "booster" ou un logiciel
+  de mise à jour automatique des pilotes.
+- Installer deux antivirus en même temps.
+- Supprimer des fichiers dans C:\Windows ou C:\Program Files à la
+  main.
+- Désactiver Windows Update ou Defender.
+- Lancer DISM avec l'option /ResetBase (empêche ensuite de
+  désinstaller une mise à jour qui pose problème).
+
+
+----------------------------------------------------------------
+OPTIONNEL - OUTILS PORTABLES À METTRE SUR LA CLÉ
+(pas obligatoires, mais pratiques : ils se lancent sans installation)
+----------------------------------------------------------------
+- WizTree (version portable) : montre en quelques secondes ce qui
+  prend de la place sur le disque.
+- CrystalDiskInfo (version portable) : santé détaillée des disques,
+  plus lisible que la commande de l'étape 2.
+- Malwarebytes ADWCleaner : à utiliser seulement si le PC a des pubs
+  ou des logiciels indésirables que Defender ne voit pas.
+Les télécharger UNIQUEMENT sur le site officiel de chaque éditeur.
+
+
+----------------------------------------------------------------
+CHECKLIST RAPIDE
+----------------------------------------------------------------
+[ ] 0  Terminal en administrateur
+[ ] 1  Point de restauration
+[ ] 2  Diagnostic (Windows, disque, batterie)
+[ ] 3  Defender actif + analyse
+[ ] 4  Windows Update + winget
+[ ] 5  Logiciels inutiles désinstallés
+[ ] 6  Démarrage allégé + extensions navigateur
+[ ] 7  Fichiers temporaires + cleanmgr + DISM cleanup
+[ ] 8  DISM RestoreHealth + sfc + chkdsk
+[ ] 9  Optimize-Volume
+[ ] 10 Redémarrage + vérifications
+[ ] 11 Dépoussiérage

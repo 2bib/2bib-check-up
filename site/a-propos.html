@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>À propos et contact · 2bib Check-up</title>
+<link rel="canonical" href="https://2bib.fr/a-propos.html">
+<meta name="description" content="Qui fait 2bib Check-up, pourquoi, et comment le contacter.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="conteneur">
+    <a class="logo" href="./" aria-label="2bib Check-up, accueil"><img src="logo.svg" width="1949" height="750" alt="2bib"></a>
+    <nav aria-label="Pages">
+      <a href="./">Accueil</a>
+      <a href="#contact">Contact</a>
+      <a href="mentions-legales.html">Mentions légales</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <div class="conteneur">
+    <div class="entete">
+      <span class="releve">À propos</span>
+      <h1>Qui fait 2bib Check-up ?</h1>
+      <p class="chapo">Rémi, à titre personnel, sur son temps libre. Pas d'entreprise derrière, pas de publicité, rien à vendre.</p>
+    </div>
+
+    <div class="texte">
+      <h2>Pourquoi cet outil</h2>
+      <p>Les « nettoyeurs » et « optimiseurs » de PC promettent souvent plus qu'ils ne font : nettoyage du registre, « boost », mises à jour de pilotes à l'aveugle. Les outils sérieux, eux, sont dispersés dans Windows et parlent un langage technique.</p>
+      <p>2bib Check-up rassemble ces outils sérieux, les lance dans le bon ordre et explique le résultat simplement, avec une note sur 100.</p>
+
+      <h2>Les règles de l'outil</h2>
+      <ul>
+        <li>Uniquement les outils déjà présents dans Windows. Rien à installer.</li>
+        <li>Rien de personnel n'est supprimé sans votre accord.</li>
+        <li>Un point de restauration est créé avant toute modification.</li>
+        <li>Aucune donnée n'est envoyée. Le rapport reste sur votre PC.</li>
+        <li>En cas de doute, l'outil signale au lieu d'agir.</li>
+      </ul>
+
+      <h2>Vérifiable</h2>
+      <p>L'outil est un script PowerShell : un fichier texte que vous pouvez ouvrir et lire avant de le lancer. L'empreinte SHA-256 du fichier publié est indiquée sous le bouton de téléchargement. La publication du code complet en ligne est prévue.</p>
+
+      <h2>Gratuit</h2>
+      <p>2bib Check-up est gratuit. Il est fourni tel quel, sans garantie : sauvegardez vos fichiers importants avant un entretien.</p>
+
+      <h2 id="contact">Contact</h2>
+      <p>Une question, un problème, une idée ? Écrivez ici. Je lis tout, mais je ne peux pas faire d'assistance individuelle sur chaque PC.</p>
+      <div class="bloc"><p>Pour un problème avec l'outil, joignez si possible le texte de la recommandation concernée ou le nom de l'étape. N'envoyez pas votre rapport complet : il contient le nom de votre PC et la liste de vos logiciels.</p></div>
+
+      <form class="formulaire" method="post" action="contact.php" accept-charset="utf-8">
+        <div class="champ">
+          <label for="prenom">Prénom <span>(facultatif)</span></label>
+          <input id="prenom" name="prenom" type="text" maxlength="60" autocomplete="given-name">
+        </div>
+        <div class="champ">
+          <label for="email">Votre e-mail <span>(pour vous répondre)</span></label>
+          <input id="email" name="email" type="email" maxlength="254" required autocomplete="email">
+        </div>
+        <div class="champ">
+          <label for="sujet">Sujet</label>
+          <select id="sujet" name="sujet">
+            <option>Question</option>
+            <option>Problème avec l'outil</option>
+            <option>Idée ou suggestion</option>
+            <option>Autre</option>
+          </select>
+        </div>
+        <div class="champ">
+          <label for="message">Message</label>
+          <textarea id="message" name="message" minlength="10" maxlength="5000" required></textarea>
+        </div>
+        <div class="piege" aria-hidden="true">
+          <label for="site_web">Ne pas remplir ce champ</label>
+          <input id="site_web" name="site_web" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="bouton" type="submit">Envoyer le message</button>
+        <p class="mention-form">Votre e-mail sert uniquement à vous répondre. Détails dans <a href="mentions-legales.html#donnees">Mentions légales et confidentialité</a>.</p>
+      </form>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="conteneur">
+    <span>2bib Check-up · Fourni tel quel, sans garantie.</span>
+    <nav aria-label="Informations">
+      <a href="a-propos.html">À propos et contact</a>
+      <a href="mentions-legales.html">Mentions légales et confidentialité</a>
+      <a href="fonts/OFL.txt">Polices Geist (SIL OFL)</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
