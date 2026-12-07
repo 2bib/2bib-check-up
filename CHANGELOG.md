@@ -1,5 +1,8 @@
 # Historique des versions
 
+## 3.4.1 — 07/12/2026
+- **Correctif de sécurité** : le nettoyage des fichiers temporaires (entretien express et complet) ne suit plus jamais les jonctions ni les liens symboliques. Avec Windows PowerShell 5.1, un lien placé dans un dossier Temp pouvait faire effacer le contenu du dossier visé. Les liens sont désormais laissés en place, sans être suivis. Le mode diagnostic n'était pas concerné.
+
 ## 3.4 — 07/12/2026
 - Une nouvelle version de Windows proposée en option (ex. « Windows 11, version 26H2 ») n'est plus comptée comme une mise à jour en retard, et n'est jamais installée automatiquement. Les mises à jour Windows à installer sont nommées.
 - Conseil pour les logiciels à mettre à jour : passer par l'entretien complet ou le site de l'éditeur (plus de « menu Aide » pour des composants qui n'en ont pas).
