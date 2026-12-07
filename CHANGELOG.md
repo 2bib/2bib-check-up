@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 3.4 — 07/12/2026
+- Une nouvelle version de Windows proposée en option (ex. « Windows 11, version 26H2 ») n'est plus comptée comme une mise à jour en retard, et n'est jamais installée automatiquement. Les mises à jour Windows à installer sont nommées.
+- Conseil pour les logiciels à mettre à jour : passer par l'entretien complet ou le site de l'éditeur (plus de « menu Aide » pour des composants qui n'en ont pas).
+- Note : un point urgent limite désormais la note à 74 (« Correct ») au lieu de 59.
+- Historique : un problème trouvé pendant un entretien (ex. mise à jour d'un logiciel impossible) n'est plus annoncé « Résolu » après un simple diagnostic.
+- La licence (GPL-3.0) est jointe au ZIP.
+
 ## 3.3 — 07/12/2026
 - Le site passe sur **2bib.fr** ; l'outil y vérifie les nouvelles versions.
 - Aucune autre modification.
