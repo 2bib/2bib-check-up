@@ -6,7 +6,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Continue'
-$VersionScript = '3.4'
+$VersionScript = '3.4.1'
 $NomOutil = '2bib Check-up'
 $UrlSite = 'https://2bib.fr'
 $debut = Get-Date
@@ -457,11 +457,51 @@ $etatEsp = 'ok'; if ($espaceAvant -lt 15) { $etatEsp = 'alerte' }; if ($espaceAv
 D 'Santé' "Espace libre ($($env:SystemDrive))" "$(Nombre-Fr $espaceAvant) Go" $etatEsp
 if ($espaceAvant -lt 15) { Reco 2 "Peu d'espace libre sur $($env:SystemDrive) ($(Nombre-Fr $espaceAvant) Go) : Windows ralentit et les mises à jour peuvent échouer." }
 
+# Liens (jonctions, liens symboliques) : JAMAIS suivis ni supprimés. Sous Windows PowerShell 5.1,
+# Remove-Item -Recurse sur un lien efface le contenu de sa cible : un lien posé dans un dossier Temp
+# (par un logiciel ou par un autre compte du PC) pourrait faire effacer n'importe quel dossier.
+function Est-Lien($element) { (($element.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) }
+# Vrai si le dossier existe et qu'aucun dossier de son chemin n'est un lien
+function Chemin-SansLien([string]$chemin) {
+    try { $d = New-Object IO.DirectoryInfo $chemin } catch { return $false }
+    if (-not $d.Exists) { return $false }
+    while ($d.Parent) {
+        if (Est-Lien $d) { return $false }
+        $d = $d.Parent
+    }
+    return $true
+}
+# Parcourt un dossier sans jamais entrer dans un lien. Renvoie la taille des fichiers vus (octets).
+# Avec $Supprimer : supprime les fichiers un par un, puis les dossiers devenus vides ; les liens restent en place.
+function Parcourir-SansLien([string]$dossier, [bool]$Supprimer) {
+    [int64]$total = 0
+    try { $elements = @((New-Object IO.DirectoryInfo $dossier).GetFileSystemInfos()) } catch { return $total }
+    foreach ($e in $elements) {
+        if (Est-Lien $e) { continue }
+        if ($e -is [IO.DirectoryInfo]) {
+            $total += (Parcourir-SansLien $e.FullName $Supprimer)
+            if ($Supprimer) { try { $e.Delete($false) } catch { } }
+        } else {
+            $total += $e.Length
+            if ($Supprimer) {
+                try {
+                    if (($e.Attributes -band [IO.FileAttributes]::ReadOnly) -ne 0) { $e.Attributes = [IO.FileAttributes]::Normal }
+                    $e.Delete()
+                } catch { }
+            }
+        }
+    }
+    return $total
+}
+
 $dossiersTemp = @("$env:SystemRoot\Temp")
 $dossiersTemp += @(Get-ChildItem "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue |
-    ForEach-Object { Join-Path $_.FullName 'AppData\Local\Temp' } | Where-Object { Test-Path $_ })
+    ForEach-Object { Join-Path $_.FullName 'AppData\Local\Temp' })
+$dossiersTemp = @($dossiersTemp | Where-Object { Test-Path -LiteralPath $_ } | Where-Object {
+    if (Chemin-SansLien $_) { $true } else { Write-Host "  Dossier temporaire ignoré (son chemin contient un lien) : $_" -ForegroundColor DarkGray; $false }
+})
 $tailleTemp = 0
-foreach ($t in $dossiersTemp) { $tailleTemp += (Get-ChildItem $t -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum }
+foreach ($t in $dossiersTemp) { $tailleTemp += (Parcourir-SansLien $t $false) }
 D 'Santé' 'Fichiers temporaires' "$(Nombre-Fr ([math]::Round($tailleTemp / 1GB, 1))) Go"
 
 if ($batterie) {
@@ -953,10 +993,8 @@ if ($nettoyage) {
     } else { Action 'Antivirus' 'ignore' 'Defender inactif (antivirus tiers), analyse non lancée' }
 
     Etape 'ENTRETIEN 3/9 - Fichiers inutiles'
-    foreach ($t in $dossiersTemp) {
-        Get-ChildItem -Path $t -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    Action 'Fichiers temporaires' 'ok' 'supprimés (ceux en cours d''utilisation sont ignorés)'
+    foreach ($t in $dossiersTemp) { $null = Parcourir-SansLien $t $true }
+    Action 'Fichiers temporaires' 'ok' 'supprimés (ceux en cours d''utilisation sont ignorés, les liens vers d''autres dossiers ne sont jamais suivis)'
 
     Info 'Nettoyage de disque Windows en cours...'
     $cleCaches = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
@@ -1373,7 +1411,7 @@ if ($edge) {
     $null = Lancer-Exe -Exe $edge -Arguments $argsEdge -Minutes 2
     # Edge écrit parfois le PDF juste après la fin de son processus : attendre jusqu'à 30 s
     for ($i = 0; $i -lt 30 -and -not ((Test-Path $pdfRapports) -and (Get-Item $pdfRapports).Length -gt 0); $i++) { Start-Sleep -Seconds 1 }
-    Remove-Item $profilEdge -Recurse -Force -ErrorAction SilentlyContinue
+    if (Chemin-SansLien $profilEdge) { $null = Parcourir-SansLien $profilEdge $true; try { [IO.Directory]::Delete($profilEdge, $false) } catch { } }
     if (Test-Path $pdfRapports) {
         $pdfBureau = [IO.Path]::ChangeExtension($htmlBureau, '.pdf')
         try { Copy-Item $pdfRapports $pdfBureau -Force -ErrorAction Stop } catch { $pdfBureau = $pdfRapports }

@@ -4,7 +4,7 @@
   Durée : environ 1 heure (plus si analyse complète ou disque lent)
 ================================================================
 
-VERSION AUTOMATIQUE : 2BIB CHECK-UP (v3.4, ancien nom : Révision)
+VERSION AUTOMATIQUE : 2BIB CHECK-UP (v3.4.1, ancien nom : Révision)
 - Télécharger le ZIP, clic droit > "Extraire tout" (ne PAS lancer
   depuis l'intérieur du ZIP). Sur clé USB : copier le dossier extrait.
   Garder le dossier "ressources" à côté (polices du rapport).
