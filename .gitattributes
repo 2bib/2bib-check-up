@@ -1,0 +1,9 @@
+# Garder le script et le lanceur octet pour octet (BOM + CRLF requis par PowerShell 5.1)
+*.ps1 -text diff
+*.bat -text diff
+outil/guide-manuel.txt -text diff
+*.woff2 binary
+*.pdf binary
+*.jpg binary
+*.png binary
+*.ico binary
