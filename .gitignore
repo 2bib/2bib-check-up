@@ -1,0 +1,6 @@
+# Rapports et journaux produits par l outil
+rapports/
+# ZIP de l outil : publie dans les Releases
+*.zip
+# Identifiants du formulaire (jamais publies)
+contact-config.php
