@@ -1,0 +1,8 @@
+# 2bib.fr : www -> sans www, et version.json jamais mis en cache
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.2bib\.fr$ [NC]
+RewriteRule ^(.*)$ https://2bib.fr/$1 [R=301,L]
+
+<Files "version.json">
+  Header set Cache-Control "no-cache, max-age=0"
+</Files>
