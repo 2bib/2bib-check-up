@@ -36,7 +36,7 @@ Le diagnostic couvre : ordinateur et disques (état, espace), version de Windows
 2. Extrayez-le (clic droit > Extraire tout).
 3. Double-cliquez sur `2bib-check-up.bat` et acceptez les droits administrateur.
 
-Le script n'est pas signé : Windows affiche « Windows a protégé votre ordinateur ». Cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
+Le script n'est pas signé : sur certains PC, Windows affiche « Windows a protégé votre ordinateur ». Cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
 
 ### Vérifier le fichier téléchargé
 
