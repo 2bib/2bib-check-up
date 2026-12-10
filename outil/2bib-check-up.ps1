@@ -6,7 +6,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Continue'
-$VersionScript = '3.4.1'
+$VersionScript = '3.4.2'
 $NomOutil = '2bib Check-up'
 $UrlSite = 'https://2bib.fr'
 $debut = Get-Date
@@ -202,10 +202,20 @@ function Winget-ListeMaj {
         if ($pos.Count -gt 4 -and $l.Length -gt $pos[4]) { $dispo = $l.Substring($pos[3], $pos[4] - $pos[3]).Trim() }
         else { $dispo = $l.Substring($pos[3]).Trim() }
         if ($id -match '^[\w\.\-\+]+$') {
+            # (l) winget colle parfois la version au nom (« SteelSeries GG 124.0.0 ») : on la retire
+            if ($ver -and $nom.Length -gt $ver.Length + 1 -and $nom.EndsWith(" $ver")) { $nom = $nom.Substring(0, $nom.Length - $ver.Length - 1).Trim() }
             $liste += [pscustomobject]@{ Nom = $nom; Id = $id; Version = $ver; Dispo = $dispo }
         }
     }
     return $liste
+}
+
+# (o) Versions d'une mise à jour de logiciel pour l'affichage. winget écrit « < 175.2 » ou « Unknown »
+# quand il ne connaît pas la version installée : on affiche alors seulement la nouvelle version.
+function Texte-Versions($m, [string]$fleche = '→') {
+    $v = [string]$m.Version
+    if (-not $v -or $v -match '^[<>]' -or $v -match '^(Unknown|Inconnu|Inconnue)$') { return "nouvelle version $($m.Dispo)" }
+    return "$v $fleche $($m.Dispo)"
 }
 
 # Recherche (et éventuellement installation) des mises à jour Windows
@@ -361,7 +371,7 @@ if ($nettoyage) {
             Write-Host '  Logiciels pouvant être mis à jour :'
             for ($i = 0; $i -lt $MajLogiciels.Count; $i++) {
                 $m = $MajLogiciels[$i]
-                Write-Host ("   {0,2}. {1}  ({2} -> {3})" -f ($i + 1), $m.Nom, $m.Version, $m.Dispo)
+                Write-Host ("   {0,2}. {1}  ({2})" -f ($i + 1), $m.Nom, (Texte-Versions $m '->'))
             }
             Write-Host '  Laissez de côté les logiciels métier ou ceux que la personne veut garder dans leur version.' -ForegroundColor Gray
             do {
@@ -655,10 +665,29 @@ if ($null -ne $PilotesWU) {
 $depuis = (Get-Date).AddDays(-30)
 $ecransBleus   = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $depuis } -ErrorAction SilentlyContinue)
 $arretsBrutaux = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $depuis } -ErrorAction SilentlyContinue)
+# (n) Un écran bleu produit aussi un arrêt brutal (Kernel-Power 41) : on ne compte que les arrêts AU-DELÀ des écrans bleus.
+# Les arrêts par appui long sur le bouton (PowerButtonTimestamp non nul) sont mis à part : habitude ou PC figé,
+# on ne peut pas trancher, ils sont signalés sans alarmer. Champ illisible -> l'arrêt reste compté (prudence).
+$auBouton = 0
+foreach ($ev in $arretsBrutaux) {
+    $pb = $null
+    try {
+        $dPb = @(([xml]$ev.ToXml()).Event.EventData.Data | Where-Object { $_.Name -eq 'PowerButtonTimestamp' })
+        if ($dPb.Count -gt 0) { $pb = [string]$dPb[0].InnerText }
+    } catch { }
+    if ($pb -and $pb.Trim() -ne '' -and $pb.Trim() -ne '0') { $auBouton++ }
+}
+$arretsInexpliques = [math]::Max(0, $arretsBrutaux.Count - $auBouton - $ecransBleus.Count)
 $etatPl = 'ok'
-if ($ecransBleus.Count -gt 0 -or $arretsBrutaux.Count -ge 3) { $etatPl = 'alerte' }
+if ($auBouton -ge 3) { $etatPl = 'info' }
+if ($ecransBleus.Count -gt 0 -or $arretsInexpliques -ge 3) { $etatPl = 'alerte' }
 if ($ecransBleus.Count -ge 3) { $etatPl = 'grave' }
-$detailPl = "$($ecransBleus.Count) écran(s) bleu(s), $($arretsBrutaux.Count) arrêt(s) brutal(aux)"
+$nbEB = $ecransBleus.Count
+if ($nbEB -eq 0) { $detailPl = 'aucun écran bleu' } elseif ($nbEB -eq 1) { $detailPl = '1 écran bleu' } else { $detailPl = "$nbEB écrans bleus" }
+if ($arretsInexpliques -eq 0) { $detailPl += ', aucun arrêt brutal' }
+elseif ($nbEB -gt 0) { if ($arretsInexpliques -eq 1) { $detailPl += ', 1 autre arrêt brutal' } else { $detailPl += ", $arretsInexpliques autres arrêts brutaux" } }
+else { if ($arretsInexpliques -eq 1) { $detailPl += ', 1 arrêt brutal' } else { $detailPl += ", $arretsInexpliques arrêts brutaux" } }
+if ($auBouton -eq 1) { $detailPl += ', 1 extinction au bouton' } elseif ($auBouton -gt 1) { $detailPl += ", $auBouton extinctions au bouton" }
 if ($ecransBleus.Count -gt 0) {
     try { $codeBsod = [string]$ecransBleus[0].Properties[0].Value; if ($codeBsod) { $detailPl += " - dernier code : $(($codeBsod -split ' ')[0])" } } catch { }
 }
@@ -666,8 +695,14 @@ D $secP 'Plantages (30 derniers jours)' $detailPl $etatPl
 $conseilBsod = 'souvent un pilote (carte graphique en priorité) ou la mémoire. Mettre les pilotes à jour, puis tester la mémoire avec l''outil Windows « Diagnostic de mémoire » (taper mdsched dans Démarrer).'
 if ($ecransBleus.Count -ge 3) { Reco 1 "$($ecransBleus.Count) écrans bleus en 30 jours : $conseilBsod" }
 elseif ($ecransBleus.Count -gt 0) { Reco 2 "$($ecransBleus.Count) écran(s) bleu(s) en 30 jours : $conseilBsod" }
-if ($arretsBrutaux.Count -ge 3 -and $ecransBleus.Count -eq 0) {
-    Reco 2 "$($arretsBrutaux.Count) arrêts brutaux en 30 jours (coupure de courant, surchauffe, alimentation fatiguée, ou PC éteint en maintenant le bouton) : à surveiller."
+# Début de phrase (avant « : ») inchangé depuis la v3.0 : l'historique reconnaît la même recommandation
+$debutArrets = "$arretsInexpliques arrêts brutaux en 30 jours (coupure de courant, surchauffe, alimentation fatiguée, ou PC éteint en maintenant le bouton)"
+if ($arretsInexpliques -ge 10) {
+    Reco 2 "$debutArrets : c'est fréquent. Vérifiez que les aérations ne sont pas encrassées de poussière ; si les arrêts continuent, faites contrôler l'alimentation électrique du PC."
+} elseif ($arretsInexpliques -ge 3) {
+    Reco 2 "$debutArrets : à surveiller."
+} elseif ($auBouton -ge 3) {
+    Reco 3 "$auBouton extinction(s) par appui long sur le bouton en 30 jours : sans gravité si c'est voulu. Si le PC ne répondait plus, c'est le signe d'un blocage à faire examiner."
 }
 $plantagesApp = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; Id = 1000; StartTime = $depuis } -ErrorAction SilentlyContinue)
 if ($plantagesApp.Count -gt 0) {
@@ -805,7 +840,7 @@ if ($winget) {
         D 'Logiciels' 'Mises à jour de logiciels' $txtML 'info'
     }
     if ($MajRestantes.Count -gt 0) {
-        $detML = @($MajRestantes | Select-Object -First 5 | ForEach-Object { "$($_.Nom) ($($_.Version) → $($_.Dispo))" })
+        $detML = @($MajRestantes | Select-Object -First 5 | ForEach-Object { "$($_.Nom) ($(Texte-Versions $_))" })
         $txtR = $detML -join ', '; if ($MajRestantes.Count -gt 5) { $txtR += " et $($MajRestantes.Count - 5) autre(s)" }
         $txtOu = " Le plus simple : lancez un entretien complet et choisissez-les dans la liste proposée. Sinon, depuis le site de leur éditeur."
         if ($nettoyage -and -not $express) { $txtOu = " Vous pourrez les choisir lors d'un prochain entretien complet, ou les mettre à jour depuis le site de leur éditeur." }
@@ -1380,7 +1415,7 @@ if ($PeripheriquesErreur.Count -gt 0) {
 }
 if ($MajRestantes.Count -gt 0) {
     [void]$sb.Append('<h2>Logiciels à mettre à jour</h2><ul class="liste">')
-    foreach ($m in $MajRestantes) { [void]$sb.Append("<li>$(Encoder-Html $m.Nom) ($(Encoder-Html $m.Version) &rarr; $(Encoder-Html $m.Dispo))</li>") }
+    foreach ($m in $MajRestantes) { [void]$sb.Append("<li>$(Encoder-Html $m.Nom) ($(Encoder-Html (Texte-Versions $m)))</li>") }
     [void]$sb.Append('</ul>')
 }
 if ($MajWindows.Count -gt 0) {
