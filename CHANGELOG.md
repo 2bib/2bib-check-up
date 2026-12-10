@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 3.4.2 — 07/12/2026
+- Plantages : quand le PC avait eu un écran bleu, les autres arrêts brutaux n'étaient plus signalés (et pouvaient être annoncés « Résolu » à tort). Ils sont désormais comptés à part, au-delà des écrans bleus. À partir de 10 en 30 jours, le conseil est plus appuyé.
+- Les extinctions par appui long sur le bouton sont distinguées des arrêts brutaux et signalées sans alarmer.
+- Logiciels à mettre à jour : quand winget ne connaît pas la version installée, seule la nouvelle version est affichée (plus de « < 175.2… → … ») ; la version n'est plus répétée dans le nom du logiciel.
+- Site : l'empreinte indiquée dans la question « Vérifier le fichier téléchargé » était restée celle de la version 3.3.
+
 ## 3.4.1 — 07/12/2026
 - **Correctif de sécurité** : le nettoyage des fichiers temporaires (entretien express et complet) ne suit plus jamais les jonctions ni les liens symboliques. Avec Windows PowerShell 5.1, un lien placé dans un dossier Temp pouvait faire effacer le contenu du dossier visé. Les liens sont désormais laissés en place, sans être suivis. Le mode diagnostic n'était pas concerné.
 

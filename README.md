@@ -43,14 +43,10 @@ Le script n'est pas signé : Windows affiche « Windows a protégé votre ordina
 Dans PowerShell :
 
 ```powershell
-Get-FileHash "$env:USERPROFILE\Downloads\2bib-check-up-v3.3.zip" -Algorithm SHA256
+Get-FileHash "$env:USERPROFILE\Downloads\2bib-check-up-v3.4.2.zip" -Algorithm SHA256
 ```
 
-Empreinte attendue pour la version 3.3 :
-
-```
-B93E6E7A97E96FD915D30DFD723F1FC092C60672F0F676DCA3CC15AC1DF0FB46
-```
+(remplacez 3.4.2 par la version téléchargée). L'empreinte attendue est indiquée sous le bouton de téléchargement de [2bib.fr](https://2bib.fr) et dans la Release correspondante de ce dépôt : les deux doivent être identiques au résultat.
 
 ## Contenu du dépôt
 
